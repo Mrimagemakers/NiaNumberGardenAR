@@ -35,3 +35,11 @@ Camera, AR and VR need HTTPS, which GitHub Pages provides.
 - `pages/`: book pages · `music/`: songs · `videos/`: chapter clips · `models/`: character models (packed as JS)
 - `targets.js`: image-tracking data for the printed book (MindAR)
 - `nia-number-garden.zip`: the earlier interactive math activity (archived)
+
+## Smart glasses
+
+Tap **Glasses** in the toolbar.
+
+- **XR glasses & headsets** (Apple Vision Pro, Android XR, Meta Quest, Pico, Snap Spectacles, XREAL with an XR browser): the book floats in front of you. Pinch, tap or use a controller to play; thumbsticks turn pages; hold grip to re-centre. Characters' words appear as a floating caption.
+- **Display glasses** (XREAL Air/One, VITURE, Rokid, RayNeo, plugged into a phone, tablet or computer): optional side-by-side 3D (half or full SBS), a black "float in my room" background that turns see-through on the lenses, and big-screen controls.
+- **Controls without touch:** game controller or ring (D-pad choose, A tap, LB/RB pages, B leave, Start read aloud, right stick look around) or keyboard (Tab choose, Enter tap, arrows/Page keys turn pages, Esc leave). In 3D view, double-tap the phone screen to leave.
