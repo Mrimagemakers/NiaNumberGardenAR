@@ -341,6 +341,7 @@ function notice(key, title, html, okText = 'I understand') {
 const SAFETY = {
   ar: ['Before you use AR', `<b>Grown-ups: please stay with young children.</b><br>• Look around first and clear the space: no stairs, furniture edges, pets or roads nearby.<br>• Stay in one spot. Don't walk while looking at the screen.<br>• Take a break every 15 minutes, or sooner if eyes feel tired.<br>• The book has sparkles and flashing effects. If anyone has a history of seizures, check with a doctor first.<br>• The camera picture stays on this device. Nothing is recorded or uploaded.`],
   vr: ['Before you use VR', `<b>Grown-ups: please supervise.</b><br>• Follow your headset maker's age rating and safety guide.<br>• Set up your play boundary and clear the area.<br>• Sit down if you feel dizzy, and stop if you feel sick, have eye strain or a headache.<br>• Take a break every 15 minutes.<br>• The book has sparkles and flashing effects. If anyone has a history of seizures, check with a doctor first.`],
+  glasses: ['Before you use smart glasses', `<b>Grown-ups: please supervise.</b><br>• Follow your glasses maker's age rating and safety guide. Many makers say 3D viewing is for older children and adults only.<br>• Sit down while you play. Never walk, ride or cross a road wearing glasses.<br>• Take a break every 15 minutes, or sooner if eyes feel tired. Stop if you feel dizzy or get a headache.<br>• If 3D looks doubled or blurry, turn 3D off and use the flat view.<br>• The book has sparkles and flashing effects. If anyone has a history of seizures, check with a doctor first.`],
   camera: ['Using the camera', `This mode shows your camera picture behind the 3D garden.<br>• The camera picture stays on this device. Nothing is recorded, saved or uploaded.<br>• Your browser will ask for camera permission. You can say no and still read the book.<br>• Stay aware of your surroundings while holding your phone up.<br>• Grown-ups: please stay with young children.`],
 };
 async function safetyGate(kind) { const [t, h] = SAFETY[kind]; return notice('safety-' + kind, t, h, "We're ready"); }
@@ -456,7 +457,7 @@ async function startQuickLook() {
     qlURL = URL.createObjectURL(new Blob([data], { type: 'model/vnd.usdz+zip' }));
     const title = active ? EXPERIENCES[active.key].title : 'Nia & the Number Garden';
     showSheet('Ready for AR', `Tap the picture to place <b>${title}</b> on a table or the floor. Pinch to resize and drag to move it.<br><br>
-      <a id="ql-link" rel="ar" href="${qlURL}" style="display:inline-block;border-radius:18px;overflow:hidden;border:4px solid #7b2cbf"><img src="pages/p-01.jpg" alt="Open in AR" style="width:180px;display:block"></a><br>
+      <a id="ql-link" rel="ar" href="${qlURL}" download="nia-number-garden.usdz" style="display:inline-block;border-radius:18px;overflow:hidden;border:4px solid #7b2cbf"><img src="pages/p-01.jpg" alt="Open in AR" style="width:180px;display:block"></a><br>
       <small>Tip: AR Quick Look shows the scene as a still 3D model. To play the math games in your room, use Camera.</small>`);
   } catch (e) { console.warn(e); showSheet('AR could not start', 'This device could not build the AR scene. Try Camera instead.'); }
 }
@@ -561,7 +562,7 @@ function pick(rc, roots) {
   return { h: hits[0] || null, t: null };
 }
 let dragTarget = null, downAt = null;
-function pointerRay(e, cam, el) { const r = el.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam); ray.camera = cam; return ray; }
+function pointerRay(e, cam, el) { const r = el.getBoundingClientRect(); let fx = (e.clientX - r.left) / r.width; if (glasses.on && glasses.sbs && el === canvas) fx = (fx * 2) % 1; ray.setFromCamera(new THREE.Vector2(fx * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam); ray.camera = cam; return ray; }
 function handleDown(rc, roots) {
   sfx.unlock();
   const { h, t } = pick(rc, roots);
@@ -615,25 +616,30 @@ const controllers = [0, 1].map(i => {
   c.userData.ray = ctrlRay;
   return c;
 });
-let xrKind = null;
+let xrKind = null, xrGlasses = false, autoPlace = false;
 $('ui').addEventListener('beforexrselect', (e) => { if (e.target.closest('button')) e.preventDefault(); });
 async function startXR(kind) {
-  if (navigator.xr && !(await safetyGate(kind))) return;
+  if (navigator.xr && kind !== 'glasses' && !(await safetyGate(kind))) return;
   if (!navigator.xr) return notSupported(kind);
   if (mode === 'camera') stopCamera();
   try {
-    const opts = kind === 'ar'
-      ? { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'local-floor'], domOverlay: { root: $('ui') } }
+    let sessType = kind === 'ar' ? 'immersive-ar' : 'immersive-vr', glassesXR = false;
+    if (kind === 'glasses') { glassesXR = true; kind = (await navigator.xr.isSessionSupported('immersive-ar').catch(() => false)) ? 'ar' : 'vr'; sessType = 'immersive-' + kind; }
+    const opts = glassesXR
+      ? { optionalFeatures: ['local-floor', 'hand-tracking', 'hit-test', 'layers'] } // headsets and XR glasses: hands, pinch, gaze-and-pinch
+      : kind === 'ar'
+      ? { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'local-floor', 'hand-tracking'], domOverlay: { root: $('ui') } }
       : { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] };
-    const session = await navigator.xr.requestSession(kind === 'ar' ? 'immersive-ar' : 'immersive-vr', opts);
-    xrSession = session; xrKind = kind; mode = 'xr'; placed = false;
+    const session = await navigator.xr.requestSession(sessType, opts);
+    xrSession = session; xrKind = kind; mode = 'xr'; placed = false; xrGlasses = glassesXR;
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(session);
     document.body.classList.add('xr', 'xr-' + kind);
     if (kind === 'ar') {
       world.visible = false; scene.fog = null; scene.background = null; bookRoot.scale.setScalar(0.24); bookRoot.visible = false;
-      session.requestReferenceSpace('viewer').then(vs => session.requestHitTestSource({ space: vs })).then(s => hitSource = s).catch(() => { });
-      toast('Move your phone slowly, then tap the yellow ring to place the book.');
+      if (glassesXR) { autoPlace = true; controllers.forEach(c => c.userData.line.visible = true); toast('Pinch, tap or pull the trigger to play. Point at the arrows to turn pages.'); }
+      else { session.requestReferenceSpace('viewer').then(vs => session.requestHitTestSource({ space: vs })).then(s => hitSource = s).catch(() => { });
+      toast('Move your phone slowly, then tap the yellow ring to place the book.'); }
     } else {
       world.visible = true; bookRoot.scale.setScalar(0.45); bookRoot.position.set(0, 0.95, -0.55); bookRoot.rotation.set(0.35, 0, 0);
       controllers.forEach(c => c.userData.line.visible = true);
@@ -642,12 +648,13 @@ async function startXR(kind) {
   } catch (e) { console.warn(e); notSupported(kind, e); }
 }
 function endXR() {
-  mode = 'book'; xrSession = null; hitSource = null; reticle.visible = false; world.visible = true; scene.fog = worldFog;
+  mode = 'book'; xrSession = null; hitSource = null; reticle.visible = false; xrGlasses = false; autoPlace = false; caption.visible = false; world.visible = true; scene.fog = worldFog;
   bookRoot.position.set(0, 0, 0); bookRoot.rotation.set(0, 0, 0); bookRoot.scale.setScalar(1); bookRoot.visible = true;
   controllers.forEach(c => c.userData.line.visible = false);
   document.body.classList.remove('xr', 'xr-ar', 'xr-vr'); resize();
 }
 function notSupported(kind, e) {
+  if (kind === 'glasses') return showSheet('No XR glasses found', 'This browser did not offer an immersive session. On display glasses (XREAL Air, VITURE, Rokid, RayNeo) choose <b>Display glasses</b> instead. On Apple Vision Pro, open this page in Safari.');
   const framed = window.top !== window.self;
   showSheet(kind === 'ar' ? 'AR needs a phone or headset' : 'VR needs a headset',
     (framed ? 'This preview runs inside a protected frame that blocks the camera and WebXR. Open the published book on your own site (niasnumbergarden.shop) to use it.<br><br>' : '') +
@@ -797,7 +804,16 @@ $('vr').onclick = () => { if (mode === 'xr') return xrSession.end(); startXR('vr
 $('cam').onclick = () => mode === 'camera' ? stopCamera() : startCamera();
 $('scanbtn').onclick = () => mode === 'scan' ? stopScan() : startScan();
 $('exitscan').onclick = stopScan;
-addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') next(); if (e.key === 'ArrowLeft') prev(); });
+addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  const k = e.key;
+  if (k === 'ArrowRight' || k === 'PageDown' || k === 'MediaTrackNext') { e.preventDefault(); next(); }
+  else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'MediaTrackPrevious') { e.preventDefault(); prev(); }
+  else if (k === 'Tab' || k === 'ArrowDown' || k === 'ArrowUp') { if ($('sheet').classList.contains('show') && k === 'Tab') return; e.preventDefault(); moveFocus(k === 'ArrowUp' || (k === 'Tab' && e.shiftKey) ? -1 : 1); }
+  else if ((k === 'Enter' || k === ' ') && focusObj && !$('sheet').classList.contains('show') && !(document.activeElement && document.activeElement.tagName === 'BUTTON')) { e.preventDefault(); activateFocus(); }
+  else if (k === 'Escape' && glasses.on) setGlasses(false);
+  else if (k === 'MediaPlayPause') $('read').click();
+});
 // detect XR support to label buttons honestly
 const xrSupport = (async () => {
   let ar = false, vr = false;
@@ -807,15 +823,166 @@ const xrSupport = (async () => {
   return { ar, vr };
 })();
 
-window.__nia = { get active() { return active; }, setCur, camera, controls, renderer, scene, buildUSDZ };
+
+/* ---------- smart glasses ----------
+   XR glasses & headsets (Apple Vision Pro, Android XR, Meta Quest, Pico, Snap Spectacles, XREAL with WebXR):
+   an immersive session with hands, pinch, gaze-and-pinch and controller rays; the book floats in front of you.
+   Display glasses (XREAL Air/One, VITURE, Rokid, RayNeo, plugged into a phone or laptop): side-by-side 3D,
+   a black "float in my room" background and controller / ring / keyboard play. */
+const glasses = (() => { try { return Object.assign({ on: false, sbs: true, squeeze: true, dark: true }, JSON.parse(localStorage.getItem('nia-glasses') || '{}'), { on: false }); } catch (e) { return { on: false, sbs: true, squeeze: true, dark: true }; } })();
+const saveGlasses = () => { try { localStorage.setItem('nia-glasses', JSON.stringify({ sbs: glasses.sbs, squeeze: glasses.squeeze, dark: glasses.dark })); } catch (e) { } };
+const stereo = new THREE.StereoCamera(); stereo.eyeSep = 0.09;
+function renderSBS() {
+  const sz = renderer.getSize(new THREE.Vector2()), w = sz.x, h = sz.y;
+  camera.updateMatrixWorld(); stereo.update(camera);
+  renderer.setScissorTest(true);
+  renderer.setScissor(0, 0, w / 2, h); renderer.setViewport(0, 0, w / 2, h); renderer.render(scene, stereo.cameraL);
+  renderer.setScissor(w / 2, 0, w / 2, h); renderer.setViewport(w / 2, 0, w / 2, h); renderer.render(scene, stereo.cameraR);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
+}
+// 3D caption: what the characters say, readable where there is no web page (headsets, side-by-side 3D)
+const capCanvas = document.createElement('canvas'); capCanvas.width = 1024; capCanvas.height = 300;
+const capTex = new THREE.CanvasTexture(capCanvas); capTex.colorSpace = THREE.SRGBColorSpace;
+const caption = new THREE.Sprite(new THREE.SpriteMaterial({ map: capTex, transparent: true, depthTest: false, depthWrite: false }));
+caption.renderOrder = 999; caption.scale.set(1.5, 0.44, 1); caption.position.set(0, 0.85, -0.7); caption.visible = false; bookRoot.add(caption);
+let capText = '';
+function drawCaption(t) {
+  if (!t || t === capText) return; capText = t;
+  const c = capCanvas.getContext('2d'); c.clearRect(0, 0, 1024, 300);
+  c.beginPath(); c.roundRect(8, 8, 1008, 284, 48); c.fillStyle = 'rgba(255,250,240,.96)'; c.fill(); c.lineWidth = 10; c.strokeStyle = '#7b2cbf'; c.stroke();
+  c.fillStyle = '#3c1361'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  let fs = 54, lines;
+  do { c.font = `600 ${fs}px ${FONT}`; lines = []; let line = '';
+    for (const word of t.split(/\s+/)) { const test = line ? line + ' ' + word : word; if (c.measureText(test).width > 930 && line) { lines.push(line); line = word; } else line = test; }
+    lines.push(line); fs -= 4; } while (lines.length * fs * 1.25 > 250 && fs > 26);
+  const lh = (fs + 4) * 1.22; lines.forEach((l, i) => c.fillText(l, 512, 150 + (i - (lines.length - 1) / 2) * lh));
+  capTex.needsUpdate = true;
+}
+const wantCaption = () => (mode === 'xr' && !(xrSession && xrSession.domOverlayState)) || (glasses.on && glasses.sbs);
+const capWatch = new MutationObserver(() => { const t = $('say').textContent; if (t && wantCaption()) { drawCaption(t); caption.visible = true; clearTimeout(drawCaption.t); drawCaption.t = setTimeout(() => caption.visible = false, Math.max(6000, t.length * 90)); } });
+capWatch.observe($('say'), { childList: true, characterData: true, subtree: true });
+const toastWatch = new MutationObserver(() => { const t = $('toast').textContent; if (t && wantCaption()) { drawCaption(t); caption.visible = true; clearTimeout(drawCaption.t); drawCaption.t = setTimeout(() => caption.visible = false, 4000); } });
+toastWatch.observe($('toast'), { childList: true, characterData: true, subtree: true });
+
+// headsets: float the book in front of the reader once the first head pose arrives
+function placeInFront() {
+  const xc = renderer.xr.getCamera(), p = xc.getWorldPosition(new THREE.Vector3()), d = xc.getWorldDirection(new THREE.Vector3());
+  if (p.lengthSq() === 0 && d.z === -1) return; // no pose yet
+  d.y = 0; if (d.lengthSq() < 1e-4) d.set(0, 0, -1); d.normalize();
+  bookRoot.position.copy(p).addScaledVector(d, 0.6); bookRoot.position.y = p.y - 0.32;
+  bookRoot.rotation.set(0, Math.atan2(-d.x, -d.z), 0); bookRoot.rotateX(0.5);
+  bookRoot.scale.setScalar(0.26); bookRoot.visible = true; placed = true; autoPlace = false;
+  if (!active) startExperience();
+}
+// XR controllers' thumbsticks turn pages; a long squeeze re-centres the book
+let stickLatch = 0, squeezeT = 0;
+function xrSticks() {
+  const s = renderer.xr.getSession(); if (!s) return; let x = 0, sq = false;
+  for (const src of s.inputSources) { const gp = src.gamepad; if (!gp) continue; const ax = gp.axes.length > 2 ? gp.axes[2] : gp.axes[0] || 0; if (Math.abs(ax) > Math.abs(x)) x = ax; if (gp.buttons[1] && gp.buttons[1].pressed) sq = true; }
+  if (stickLatch === 0 && Math.abs(x) > 0.7) { stickLatch = Math.sign(x); x > 0 ? next() : prev(); } else if (Math.abs(x) < 0.3) stickLatch = 0;
+  if (sq) { squeezeT += 1; if (squeezeT === 45 && xrGlasses) { autoPlace = true; toast('Book moved in front of you.'); } } else squeezeT = 0;
+}
+
+// controller / ring / keyboard play: move a glowing ring between things you can tap, press A or Enter to tap
+let focusObj = null, focusIdx = -1, focusSeen = 0;
+const focusRing = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 256, (c) => { c.lineWidth = 18; c.strokeStyle = '#ffd23f'; c.shadowColor = '#fff3a0'; c.shadowBlur = 24; c.beginPath(); c.arc(128, 128, 100, 0, 7); c.stroke(); c.lineWidth = 6; c.strokeStyle = '#7b2cbf'; c.beginPath(); c.arc(128, 128, 112, 0, 7); c.stroke(); }), transparent: true, depthTest: false, depthWrite: false }));
+focusRing.renderOrder = 998; focusRing.visible = false; scene.add(focusRing);
+const _b = new THREE.Box3(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+function shown(o) { for (let p = o; p; p = p.parent) if (p.visible === false) return false; return true; }
+function focusables() {
+  const list = [], cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
+  [expHost, navGroup].forEach(root => root.traverse(o => { if (o.userData.onTap && shown(o) && !list.some(p => { for (let q = o.parent; q; q = q.parent) if (q === p) return true; return false; })) list.push(o); }));
+  return list.map(o => { _b.setFromObject(o); const c = _b.isEmpty() ? o.getWorldPosition(new THREE.Vector3()) : _b.getCenter(new THREE.Vector3()); const sc = c.clone().project(cam); return { o, c, sx: sc.x, sy: sc.y, z: sc.z }; })
+    .filter(f => f.z < 1 && Math.abs(f.sx) < 1.15 && Math.abs(f.sy) < 1.15).sort((a, b) => (a.sx - b.sx) || (b.sy - a.sy));
+}
+function moveFocus(dir) {
+  const L = focusables(); if (!L.length) { focusObj = null; toast('Nothing to tap here. Turn the page with ◀ ▶.'); return; }
+  const i = focusObj ? L.findIndex(f => f.o === focusObj) : -1;
+  focusIdx = i < 0 ? (dir > 0 ? 0 : L.length - 1) : (i + dir + L.length) % L.length;
+  focusObj = L[focusIdx].o; focusSeen = performance.now(); sfx.unlock(); sfx.pop();
+}
+function activateFocus() {
+  if (!focusObj || !shown(focusObj)) return moveFocus(1);
+  sfx.unlock(); const o = focusObj; const p = o.getWorldPosition(new THREE.Vector3());
+  const r = findHandler(o, 'react'); if (r) r.userData.react(Math.random() < 0.6 ? 'wave' : 'cheer');
+  o.userData.onTap({ object: o, point: p }); focusSeen = performance.now();
+  setTimeout(() => { if (focusObj && !shown(focusObj)) focusObj = null; }, 400);
+}
+function updateFocusRing(t) {
+  const fresh = performance.now() - focusSeen < (glasses.on ? 60000 : 12000);
+  if (!focusObj || !shown(focusObj) || !fresh) { focusRing.visible = false; return; }
+  _b.setFromObject(focusObj); const c = _b.isEmpty() ? focusObj.getWorldPosition(_v) : _b.getCenter(_v); _b.getSize(_s);
+  focusRing.position.copy(c); focusRing.scale.setScalar(Math.max(0.08, Math.min(0.9, Math.max(_s.x, _s.y, _s.z) * 1.25)) * (1 + Math.sin(t * 5) * 0.05)); focusRing.visible = true;
+}
+// Gamepads and Bluetooth controllers (outside XR): D-pad / stick = move, A = tap, B = close, LB RB = pages, Start = read aloud, right stick = look around
+const padPrev = {}; let padLatch = 0;
+function pollGamepads() {
+  if (mode === 'xr' || !navigator.getGamepads) return;
+  for (const gp of navigator.getGamepads()) {
+    if (!gp || !gp.connected) continue;
+    const was = padPrev[gp.index] || [], now = gp.buttons.map(b => b.pressed), hit = (i) => now[i] && !was[i];
+    const sheetOpen = $('sheet').classList.contains('show');
+    if (hit(0)) sheetOpen ? $('sheet-x').click() : activateFocus();
+    if (hit(1)) sheetOpen ? ($('sheet-cancel').style.display !== 'none' ? $('sheet-cancel').click() : $('sheet-x').click()) : (glasses.on ? setGlasses(false) : $('bubble-x').click());
+    if (hit(4) || hit(14)) prev(); if (hit(5) || hit(15)) next();
+    if (hit(12)) moveFocus(-1); if (hit(13)) moveFocus(1);
+    if (hit(9)) $('read').click(); if (hit(3)) $('magic').click();
+    const ax = gp.axes[0] || 0;
+    if (padLatch === 0 && Math.abs(ax) > 0.7) { padLatch = Math.sign(ax); moveFocus(padLatch); } else if (Math.abs(ax) < 0.3) padLatch = 0;
+    const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
+    if (Math.abs(rx) > 0.2 || Math.abs(ry) > 0.2) { const off = camera.position.clone().sub(controls.target), sph = new THREE.Spherical().setFromVector3(off); sph.theta -= rx * 0.03; sph.phi = THREE.MathUtils.clamp(sph.phi + ry * 0.02, 0.25, 1.45); camera.position.copy(controls.target).add(off.setFromSpherical(sph)); }
+    padPrev[gp.index] = now;
+  }
+}
+addEventListener('gamepadconnected', () => { toast('🎮 Controller ready: D-pad to choose, A to tap, LB / RB to turn pages.'); if (!focusObj) moveFocus(1); });
+
+// display-glasses mode on / off
+function setGlasses(on) {
+  glasses.on = on; document.body.classList.toggle('glasses', on); document.body.classList.toggle('sbs', on && glasses.sbs); document.body.classList.toggle('glasses-dark', on && glasses.dark);
+  world.visible = !(on && glasses.dark); scene.fog = on && glasses.dark ? null : worldFog;
+  renderer.setClearColor(0x000000, on && glasses.dark ? 1 : 0);
+  $('glasses').setAttribute('aria-pressed', on);
+  if (on) { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); try { screen.orientation.lock('landscape').catch(() => { }); } catch (e) { }
+    focusSeen = performance.now(); if (!focusObj) setTimeout(() => moveFocus(1), 600);
+    toast(glasses.sbs ? '👓 3D glasses view on. Press Esc or B to leave.' : '👓 Glasses view on. Press Esc or B to leave.');
+    if (glasses.sbs) { drawCaption(active ? EXPERIENCES[active.key].title : 'Nia & the Number Garden'); caption.visible = true; }
+  } else { caption.visible = false; if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => { }); }
+  resize.done = false; resize();
+}
+document.addEventListener('fullscreenchange', () => resize());
+// tap the screen with two fingers (or double-tap) to leave side-by-side 3D, since the buttons are hidden there
+let lastTapT = 0;
+canvas.addEventListener('pointerup', () => { if (!(glasses.on && glasses.sbs)) return; const n = performance.now(); if (n - lastTapT < 300) setGlasses(false); lastTapT = n; });
+async function openGlasses() {
+  if (glasses.on) return setGlasses(false);
+  let xrOK = false; try { xrOK = !!navigator.xr && ((await navigator.xr.isSessionSupported('immersive-ar')) || (await navigator.xr.isSessionSupported('immersive-vr'))); } catch (e) { }
+  const ck = (id, on, label) => `<label style="display:flex;gap:10px;align-items:center;margin:6px 0;cursor:pointer"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} style="width:22px;height:22px;accent-color:#7b2cbf">${label}</label>`;
+  $('sheet-a').style.display = 'none';
+  showSheet('Play with smart glasses', `
+    <b>XR glasses & headsets</b><br><small>Apple Vision Pro, Android XR, Meta Quest, Pico, Snap Spectacles, XREAL with an XR browser</small><br>
+    <button class="go" id="g-xr" style="margin:8px 0 4px" ${xrOK ? '' : 'disabled'}>Float the book in front of me</button><br>
+    <small>${xrOK ? 'Pinch, tap or use a controller to play. Thumbsticks turn pages. Hold grip to re-centre the book.' : 'Open this page in the browser on your glasses or headset to use this.'}</small>
+    <hr style="border:0;border-top:2px solid #eadcff;margin:14px 0">
+    <b>Display glasses</b><br><small>XREAL Air / One, VITURE, Rokid, RayNeo and others, plugged into a phone, tablet or computer</small>
+    ${ck('g-sbs', glasses.sbs, '3D side-by-side (switch your glasses to 3D / SBS mode)')}
+    ${ck('g-sq', glasses.squeeze, 'Half-width SBS (most glasses; untick for full SBS)')}
+    ${ck('g-dark', glasses.dark, 'Float in my room (black background turns see-through)')}
+    <button class="go" id="g-disp" style="margin:6px 0">Start glasses view</button><br>
+    <small><b>Controls:</b> game controller or ring: D-pad to choose, A to tap, LB / RB to turn pages, B to leave. Keyboard: Tab to choose, Enter to tap, ◀ ▶ pages, Esc to leave. In 3D view, double-tap the phone screen to leave.</small>`);
+  $('g-disp').onclick = async () => { glasses.sbs = $('g-sbs').checked; glasses.squeeze = $('g-sq').checked; glasses.dark = $('g-dark').checked; saveGlasses(); hideSheet(); if (!(await safetyGate('glasses'))) return; setGlasses(true); };
+  if (xrOK) $('g-xr').onclick = async () => { hideSheet(); if (!(await safetyGate('glasses'))) return; startXR('glasses'); };
+}
+$('glasses').onclick = () => { if (mode === 'xr') return; openGlasses(); };
+
+window.__nia = { glasses, caption, get focus() { return focusObj; }, get active() { return active; }, setCur, camera, controls, renderer, scene, buildUSDZ };
 /* ---------- loop ---------- */
 function resize() {
   const w = innerWidth, h = innerHeight; if (renderer.xr.isPresenting) return;
-  renderer.setSize(w, h, false); camera.aspect = w / h;
+  renderer.setSize(w, h, false); camera.aspect = (glasses.on && glasses.sbs && !glasses.squeeze) ? w / 2 / h : w / h;
   const portrait = h > w; camera.fov = portrait ? 62 : 42; camera.updateProjectionMatrix();
   controls.minDistance = portrait ? 1.6 : 1;
   if (!gyroLive() && (!resize.done || resize.portrait !== portrait)) { // frame the open spread for this screen shape
-    const d = camera.position.clone().sub(controls.target); d.setLength(portrait ? 3.4 : 2.95); camera.position.copy(controls.target).add(d);
+    const d = camera.position.clone().sub(controls.target); d.setLength(portrait ? 3.4 : glasses.on ? 2.55 : 2.95); camera.position.copy(controls.target).add(d);
     resize.done = true; resize.portrait = portrait;
   }
 }
@@ -837,10 +1004,13 @@ renderer.setAnimationLoop((time, frame) => {
     if (res.length) { const pose = res[0].getPose(renderer.xr.getReferenceSpace()); reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix); } else reticle.visible = false;
   }
   if (mode === 'xr') controllers.forEach(c => { if (c.userData.selecting && dragTarget) handleMove(c.userData.ray()); });
+  if (mode === 'xr' && autoPlace && frame) placeInFront();
+  if (mode === 'xr') xrSticks();
+  pollGamepads(); updateFocusRing(t);
   const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
   updateExperience(t, dt, cam);
   if (gyroLive()) applyGyro(); else if (!renderer.xr.isPresenting) controls.update();
-  renderer.render(scene, camera);
+  if (glasses.on && glasses.sbs && !renderer.xr.isPresenting) renderSBS(); else renderer.render(scene, camera);
 });
 
 /* ---------- boot ---------- */
