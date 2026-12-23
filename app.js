@@ -36,6 +36,9 @@ camera.position.set(0, 1.75, 2.35);
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(0, 0.32, 0); controls.enableDamping = true; controls.minDistance = 1; controls.maxDistance = 5;
 controls.maxPolarAngle = Math.PI * 0.47; controls.enablePan = false;
+// Gentle camera: slow drag-to-turn, little coasting, and no spinning all the way round (reported as dizzying)
+controls.rotateSpeed = 0.4; controls.dampingFactor = 0.18; controls.zoomSpeed = 0.6;
+controls.minAzimuthAngle = -Math.PI * 0.39; controls.maxAzimuthAngle = Math.PI * 0.39;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -930,7 +933,7 @@ function pollGamepads() {
     const ax = gp.axes[0] || 0;
     if (padLatch === 0 && Math.abs(ax) > 0.7) { padLatch = Math.sign(ax); moveFocus(padLatch); } else if (Math.abs(ax) < 0.3) padLatch = 0;
     const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
-    if (Math.abs(rx) > 0.2 || Math.abs(ry) > 0.2) { const off = camera.position.clone().sub(controls.target), sph = new THREE.Spherical().setFromVector3(off); sph.theta -= rx * 0.03; sph.phi = THREE.MathUtils.clamp(sph.phi + ry * 0.02, 0.25, 1.45); camera.position.copy(controls.target).add(off.setFromSpherical(sph)); }
+    if (Math.abs(rx) > 0.2 || Math.abs(ry) > 0.2) { const off = camera.position.clone().sub(controls.target), sph = new THREE.Spherical().setFromVector3(off); sph.theta -= rx * 0.015; sph.phi = THREE.MathUtils.clamp(sph.phi + ry * 0.02, 0.25, 1.45); camera.position.copy(controls.target).add(off.setFromSpherical(sph)); }
     padPrev[gp.index] = now;
   }
 }
