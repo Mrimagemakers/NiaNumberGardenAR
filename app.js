@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { saveSound, b64ToBuf, FX, sfx, speak, stopSpeech, sound, updateTweens, tween, canvasTex, glowTexture, loadModels, NUM_COLORS, FONT } from './core.js';
-import { EXPERIENCES, SPREAD_EXP, CHAPTERS } from './exps.js';
+import { EXPERIENCES, SPREAD_EXP, CHAPTERS, CH_SPREAD } from './exps.js';
 import { makeStoryTree, makeBush, makeMushroom, makeRock, makeSunflower, makePetalFlower, grassField, bakeStatic } from './garden.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { winged, makeGate, num3D } from './core.js';
@@ -240,7 +240,7 @@ function setCur(n, instant = false) {
   });
   tween(bookShift, { x: cur === 0 ? -0.5 : cur === SHEETS ? 0.5 : 0 }, 0.8, 'inOut');
   refreshTextures(); updateUI(); startExperience();
-  try { location.hash = 'page-' + cur; } catch (e) { }
+  try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&](ch|page|p)=\d+/g, '').replace(/^&/, '?') + '#page-' + cur); } catch (e) { try { location.hash = 'page-' + cur; } catch (e2) { } }
 }
 const next = () => setCur(cur + 1), prev = () => setCur(cur - 1);
 
@@ -991,11 +991,35 @@ function resize() {
   }
 }
 addEventListener('resize', resize); resize();
+/* keep the 3D scene in the clear space between the narration box and the bottom dock, so the box never covers the characters */
+const view = { shift: 0, zoom: 1, tShift: 0, tZoom: 1 };
+function measureView() {
+  const h = innerHeight, bub = $('bubble'), dock = document.querySelector('.dock'), top = document.querySelector('#ui .top'), et = $('exptitle');
+  document.body.classList.toggle('has-exp', !!et.textContent);
+  let topY = top ? top.getBoundingClientRect().bottom : 60;
+  if (et.textContent) topY = Math.max(topY, et.getBoundingClientRect().bottom);
+  if (bub.classList.contains('show')) topY = Math.max(topY, bub.getBoundingClientRect().bottom);
+  const botY = dock ? dock.getBoundingClientRect().top : h;
+  const free = Math.max(120, botY - topY - 8);
+  view.tShift = (topY + botY) / 2 - h / 2;
+  view.tZoom = Math.min(1.4, Math.max(1, (h * 0.72) / free));
+}
+function applyView(dt) {
+  if (renderer.xr.isPresenting || (glasses.on && glasses.sbs)) { if (camera.view && camera.view.enabled) { camera.clearViewOffset(); } return; }
+  const k = Math.min(1, dt * 6); view.shift += (view.tShift - view.shift) * k; view.zoom += (view.tZoom - view.zoom) * k;
+  if (Math.abs(view.shift) < 0.5 && Math.abs(view.zoom - 1) < 0.002) { if (camera.view && camera.view.enabled) camera.clearViewOffset(); return; }
+  const w = innerWidth, h = innerHeight, z = view.zoom, vw = w * z, vh = h * z;
+  camera.setViewOffset(w, h, -(vw - w) / 2, -(vh - h) / 2 - view.shift * z, vw, vh);
+}
+new MutationObserver(() => requestAnimationFrame(measureView)).observe($('bubble'), { attributes: true, attributeFilter: ['class'], childList: true, subtree: true, characterData: true });
+new MutationObserver(() => requestAnimationFrame(measureView)).observe($('exptitle'), { childList: true, characterData: true, subtree: true });
+addEventListener('resize', () => requestAnimationFrame(measureView)); if (window.ResizeObserver) new ResizeObserver(() => measureView()).observe(document.querySelector('.dock'));
+measureView();
 const clock = new THREE.Clock();
 renderer.setAnimationLoop((time, frame) => {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
   if (mode === 'scan') return;
-  updateTweens(dt); layoutSheets(dt); duckMusic(dt);
+  updateTweens(dt); layoutSheets(dt); duckMusic(dt); applyView(dt);
   book.position.x = bookShift.x; boardL.visible = cur > 0; boardR.visible = cur < SHEETS; updateBlocks();
   if (world.userData.grass) world.userData.grass.userData.tick(t);
   if (world.userData.clouds) world.userData.clouds.forEach(c => { c.position.x += c.userData.drift * dt; if (c.position.x > 24) c.position.x = -24; });
@@ -1017,17 +1041,32 @@ renderer.setAnimationLoop((time, frame) => {
   if (glasses.on && glasses.sbs && !renderer.xr.isPresenting) renderSBS(); else renderer.render(scene, camera);
 });
 
+/* ---------- deep links from the printed book's QR codes ---------- */
+// accepts #page-12, ?page=12, ?p=12 (spread) and ?ch=5 / #chapter-5 (chapter number)
+function linkedSpread() {
+  const h = location.hash, q = new URLSearchParams(location.search);
+  let m = /chapter-(\d+)/i.exec(h), ch = m ? +m[1] : +(q.get('ch') || 0);
+  if (ch >= 1 && ch <= CH_SPREAD.length) return CH_SPREAD[ch - 1] - (ch === 1 ? 1 : 0);
+  m = /page-(\d+)/i.exec(h); const n = m ? +m[1] : +(q.get('page') || q.get('p') || NaN);
+  return Number.isFinite(n) ? Math.max(0, Math.min(SHEETS, Math.round(n))) : null;
+}
+function chapterAt(s) { for (let i = CH_SPREAD.length - 1; i >= 0; i--) if (s >= CH_SPREAD[i] - (i === 0 ? 1 : 0)) return i; return -1; }
+function announceChapter(s) { const i = chapterAt(s); if (i >= 0 && s <= CH_SPREAD[CH_SPREAD.length - 1]) toast('📖 Chapter ' + (i + 1) + ': ' + CHAPTERS[i]); }
+// a second QR scan in a tab that is already open only changes the address hash; follow it
+addEventListener('hashchange', () => { const s = linkedSpread(); if (s != null && s !== cur) { setCur(s); announceChapter(s); } });
+addEventListener('pageshow', e => { if (e.persisted) { const s = linkedSpread(); if (s != null && s !== cur) { setCur(s); announceChapter(s); } } });
+
 /* ---------- boot ---------- */
 (async () => {
   await Promise.race([document.fonts.load('700 40px Fredoka'), new Promise(r => setTimeout(r, 1500))]);
   $('loadmsg').textContent = 'Waking up Nia, Addie, Freddy and Gwenda…';
   await Promise.race([loadModels(), new Promise(r => setTimeout(r, 45000))]);
-  let start = 0; const m = /page-(\d+)/.exec(location.hash); if (m) start = +m[1];
+  let start = linkedSpread(); if (start == null) start = 0;
   sheets.forEach((sh, s) => { sh.angle = sh.from = sh.to = s < start ? Math.PI : 0; });
   cur = start; bookShift.x = cur === 0 ? -0.5 : cur === SHEETS ? 0.5 : 0;
   refreshTextures(); updateUI(); layoutSheets(0);
   $('loading').classList.add('done');
-  $('start').onclick = () => { sfx.unlock(); $('loading').remove(); startExperience(); loadSong(0); bgm.volume = 0; if (musicOn) setMusic(true); $('musicbtn').setAttribute('aria-pressed', musicOn); };
+  $('start').onclick = () => { sfx.unlock(); $('loading').remove(); startExperience(); if (start > 0) setTimeout(() => announceChapter(start), 2200); loadSong(0); bgm.volume = 0; if (musicOn) setMusic(true); $('musicbtn').setAttribute('aria-pressed', musicOn); };
   $('start').disabled = false; $('start').textContent = 'Open the book';
 })();
 }

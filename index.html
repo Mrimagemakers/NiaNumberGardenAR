@@ -58,10 +58,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .tools button.xr{background:var(--green);color:#fff}
 .tools button.xr.dim{background:#9dbfa8}
 .tools svg{width:20px;height:20px;flex:none}
-#bubble{position:relative;margin-bottom:10px;transform:translateY(16px);opacity:0;transition:.3s;width:min(500px,100%);display:none;font-size:17px;background:var(--paper);border:4px solid var(--purple);border-radius:24px;padding:14px 48px 14px 18px;font-size:18px;font-weight:500;box-shadow:0 6px 0 rgba(60,19,97,.3);pointer-events:none}
-#bubble.show{display:block;opacity:1;transform:none;pointer-events:auto}
-#bubble::after{content:"";position:absolute;bottom:-16px;left:40px;border:12px solid transparent;border-top-color:var(--purple)}
-#bubble-x{position:absolute;top:6px;right:6px;width:36px;height:36px;border-radius:50%;background:#f3e8ff;color:var(--purple);font-size:20px}
+#bubble{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 58px);left:50%;transform:translate(-50%,-10px);opacity:0;transition:opacity .3s,transform .3s;width:min(620px,calc(100% - 24px));display:none;background:rgba(255,250,240,.95);backdrop-filter:blur(6px);border:3px solid var(--purple);border-radius:20px;padding:10px 46px 10px 16px;font-size:17px;line-height:1.35;font-weight:500;box-shadow:0 5px 0 rgba(60,19,97,.25);pointer-events:none;max-height:calc(1.35em * 3 + 20px);overflow-y:auto;z-index:6}
+#bubble.show{display:block;opacity:1;transform:translate(-50%,0);pointer-events:auto}
+body.has-exp #bubble{top:calc(max(10px,env(safe-area-inset-top)) + 96px)}
+#bubble-x{position:absolute;top:5px;right:5px;width:34px;height:34px;border-radius:50%;background:#f3e8ff;color:var(--purple);font-size:20px}
 #toast{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 100px);left:50%;transform:translate(-50%,-10px);opacity:0;transition:.3s;background:var(--green);color:#fff;font-weight:700;padding:10px 18px;border-radius:999px;pointer-events:none;white-space:nowrap}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #sheet{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(43,16,72,.45);padding:20px}
@@ -99,7 +99,7 @@ body.scanning .tools,body.scanning .pager,body.xr-vr #ui{display:none}
 @media (max-width:600px){
   .brand span{font-size:15px}.brand small{display:none}
   .tools button span{display:none}.tools button{padding:0 12px}
-  #bubble{font-size:16px}
+  #bubble{font-size:15px;top:calc(max(10px,env(safe-area-inset-top)) + 54px)}
   #exptitle{font-size:13px;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
 }
 </style>
@@ -131,8 +131,8 @@ body.scanning .tools,body.scanning .pager,body.xr-vr #ui{display:none}
   </div>
   <div id="exptitle"></div>
   <div id="toast"></div>
+  <div id="bubble" role="status" aria-live="polite"><span id="say"></span><button id="bubble-x" aria-label="Close">×</button></div>
   <div class="dock">
-    <div id="bubble" role="status" aria-live="polite"><span id="say"></span><button id="bubble-x" aria-label="Close">×</button></div>
     <div class="pager">
       <button id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 4.5 7 12l8.5 7.5z"/></svg></button>
       <div id="pg">Cover</div>
