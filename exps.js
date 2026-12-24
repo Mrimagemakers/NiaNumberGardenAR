@@ -625,5 +625,7 @@ export const SPREAD_EXP = {
   0: 'cover', 1: 'welcome', 2: 'theater', 3: 'map', 4: 'butterfly', 5: 'gate', 6: 'friends', 7: 'bridge', 8: 'carlo', 9: 'subby',
   10: 'shapes', 11: 'bloom', 12: 'milly', 13: 'everywhere', 14: 'pattern', 15: 'measure', 16: 'time', 17: 'market', 18: 'skippy',
   19: 'heart', 20: 'goodbye', 21: 'dreams', 22: 'draw', 23: 'design', 24: 'sumgame', 25: 'parade', 26: 'meet_freddy_addie', 27: 'meet_gwenda_carlo',
-  28: 'meet_milly_skippy', 29: 'meet_butterfly', 30: 'passport', 31: 'finale'
+  28: 'meet_milly_skippy', 29: 'meet_butterfly', 30: 'parade',
+  // Activity Garden pages (added Dec 2026)
+  31: 'map', 32: 'carlo', 33: 'butterfly', 34: 'time', 35: 'passport', 36: 'finale'
 };

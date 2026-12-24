@@ -5,7 +5,7 @@ A living 3D, AR and VR edition of *Nia & the Number Garden — Deluxe Edition* b
 **Live:** https://mrimagemakers.github.io/NiaNumberGardenAR/
 
 ## What it does
-- **3D flipbook** of all 63 pages with real page turns, read-aloud narration and a star passport.
+- **3D flipbook** of all 73 pages (including the 10-page Activity Garden) with real page turns, read-aloud narration and a star passport.
 - **A pop-up math adventure for every chapter**, following the book's "AR Experience" column: open the 4 + 4 gate, cross the Addition Bridge, wake Carlo 1–10, help Subby subtract, sort the shape flowers, build Milly's arrays, finish the Pattern Pond, measure flowers, read the Time Flower, pay at the Market of Money, skip count with Skippy, unlock the Heart of the Garden, solve in Nia's dreams, and draw on the magic chalkboard.
 - **Character spotlights** for every character page, with rigged Nia, Addie, Freddy and Gwenda.
 - **Watch / Games / Links / Music / Follow / Replay** buttons inside every pop-up, including chapter video clips.

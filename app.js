@@ -14,9 +14,10 @@ import { TEXT } from './narration.js';
 /* ---------- pages ---------- */
 const FILES = [1, 2, 3, 4, 6, 7, 8];
 for (let p = 10; p <= 62; p++) FILES.push(p);
+for (let p = 64; p <= 73; p++) FILES.push(p); // the 10 Activity Garden pages added Dec 2026
 FILES.push('passport', 63);
-const N = FILES.length, SHEETS = N / 2; // 62 pages, 31 sheets
-const pdfPage = (i) => FILES[i];
+const N = FILES.length, SHEETS = N / 2; // 72 pages, 36 sheets
+const pdfPage = (i) => FILES[i] >= 64 ? FILES[i] - 1 : FILES[i]; // Activity Garden files 64–73 are printed as pages 63–72, before the back cover
 const $ = (id) => document.getElementById(id);
 
 /* ---------- progress (stars) ---------- */
@@ -727,7 +728,7 @@ function stopCamera() {
 $('recenter').onclick = () => { if (gyro) { gyro.heading = null; gyro.dist = 2.3; } };
 
 // Scan the printed book: image tracking on the cover and 20 illustrated pages
-const TARGET_SPREAD = [0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 31];
+const TARGET_SPREAD = [0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 36];
 let mind = null;
 let scanCam = null;
 $('scan').addEventListener('pointerdown', (e) => { if (!active || !scanCam) return; const rc = pointerRay(e, scanCam, $('scan')); handleDown(rc, [active.host]); });
@@ -768,7 +769,7 @@ function stopScan() {
 /* ---------- UI ---------- */
 function updateUI() {
   const l = 2 * cur - 1, r = 2 * cur;
-  const label = cur === 0 ? 'Cover' : cur === SHEETS ? 'Back cover' : `Pages ${pdfPage(l)}${FILES[r] && FILES[r] !== 'passport' ? '–' + pdfPage(r) : ''}`;
+  const label = cur === 0 ? 'Cover' : cur === SHEETS ? 'Back cover' : (FILES[r] && FILES[r] !== 'passport' ? `Pages ${pdfPage(l)}–${pdfPage(r)}` : `Page ${pdfPage(l)}`);
   $('pg').textContent = label;
   $('prev').disabled = cur === 0; $('next').disabled = cur === SHEETS;
   $('read').disabled = !narrationFor(cur);
