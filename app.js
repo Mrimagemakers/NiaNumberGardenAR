@@ -471,7 +471,7 @@ const VIDEO = { cover: 'gate', welcome: 'gwenda', map: 'character', butterfly: '
   subby: 'snail', shapes: 'greenhouse', bloom: 'flowers', milly: 'moth', everywhere: 'character', pattern: 'flowers', measure: 'flowers', time: 'gwenda',
   theater: 'character', market: 'money', skippy: 'squirrel', meet_freddy_addie: 'gate', meet_gwenda_carlo: 'gwenda', meet_milly_skippy: 'moth', meet_butterfly: 'flowers', heart: 'gwenda', goodbye: 'leaving', dreams: 'night', draw: 'night', design: 'greenhouse', sumgame: 'count10',
   parade: 'character', passport: 'goodbye', finale: 'goodbye' };
-const HUB = 'https://niasnumbergarden.shop';
+const HUB = 'https://mrimagemakers.github.io/NiaNumberGardenAR/hub/';
 const GAMES = [
   { page: 50, title: "Nia's Number Dash XR", sub: 'Race through math worlds', url: HUB },
   { page: 51, title: "Addie's Tool Slice Math Dash", sub: 'Slice tools that make the target', url: HUB, inBook: 24 },
@@ -661,7 +661,7 @@ function notSupported(kind, e) {
   if (kind === 'glasses') return showSheet('No XR glasses found', 'This browser did not offer an immersive session. On display glasses (XREAL Air, VITURE, Rokid, RayNeo) choose <b>Display glasses</b> instead. On Apple Vision Pro, open this page in Safari.');
   const framed = window.top !== window.self;
   showSheet(kind === 'ar' ? 'AR needs a phone or headset' : 'VR needs a headset',
-    (framed ? 'This preview runs inside a protected frame that blocks the camera and WebXR. Open the published book on your own site (niasnumbergarden.shop) to use it.<br><br>' : '') +
+    (framed ? 'This preview runs inside a protected frame that blocks the camera and WebXR. Open the published book at mrimagemakers.github.io/NiaNumberGardenAR to use it.<br><br>' : '') +
     (kind === 'ar' ? 'Room-scale AR works in Chrome on Android and on Meta Quest. On iPhone and iPad, open this page in <b>Safari</b> to use Apple AR, or use <b>Camera</b> or <b>Scan my book</b>.' : 'VR works in the Meta Quest browser and other WebXR headsets.'));
 }
 
@@ -758,7 +758,7 @@ async function startScan() {
     await mind.start();
     const clock2 = new THREE.Clock();
     mr.setAnimationLoop(() => { const dt = Math.min(0.05, clock2.getDelta()); updateTweens(dt); updateExperience(clock2.elapsedTime, dt, mc); mr.render(ms, mc); });
-  } catch (e) { console.warn(e); stopScan(); showSheet('Camera not available', (window.top !== window.self ? 'This preview blocks the camera. ' : '') + 'Open the book on niasnumbergarden.shop, allow the camera, and point it at your printed book.'); }
+  } catch (e) { console.warn(e); stopScan(); showSheet('Camera not available', (window.top !== window.self ? 'This preview blocks the camera. ' : '') + 'Open the book at mrimagemakers.github.io/NiaNumberGardenAR, allow the camera, and point it at your printed book.'); }
 }
 function stopScan() {
   try { if (mind) { mind.renderer.setAnimationLoop(null); mind.stop(); } } catch (e) { }
